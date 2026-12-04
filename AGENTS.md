@@ -1,7 +1,8 @@
 # AGENTS.md — 给 AI 助手的项目说明
 
-本文件面向接手本项目的 AI 编码助手。请先读完本文件，再读 `README.md`、
-`docs/ARCHITECTURE.md`、`docs/MODIFYING.md`、`CONTRIBUTING.md`。
+本文件面向接手本项目的 AI 编码助手。请先读完本文件，再读 `docs/AI_HANDOFF.md`
+（当前状态与已知问题）、`README.md`、`docs/ARCHITECTURE.md`、
+`docs/MODIFYING.md`、`CONTRIBUTING.md`。
 
 ## 项目定位
 

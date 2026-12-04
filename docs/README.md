@@ -3,6 +3,7 @@
 | 文档 | 适合谁 | 内容 |
 | --- | --- | --- |
 | [../AGENTS.md](../AGENTS.md) | **AI 助手** | 项目约束、目录速查、改完必做、常见坑 |
+| [AI_HANDOFF.md](AI_HANDOFF.md) | **接手开发者 / AI** | 当前状态、已验证与未验证项、已知问题、下一步 |
 | [../README.md](../README.md) | 用户、开发者 | 功能、安装、使用、构建、项目结构 |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | 贡献者 | 环境、测试、代码约定、PR |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 二次开发者 | 模块、线程模型、数据流、主题重建 |

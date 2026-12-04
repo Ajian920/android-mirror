@@ -230,6 +230,7 @@ python -m unittest discover -s tests -v
 | 文档 | 内容 |
 | --- | --- |
 | [AGENTS.md](AGENTS.md) | **给 AI 助手的项目约束与交接说明（换 AI 继续开发先读这个）** |
+| [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md) | 当前状态、已验证/未验证项、已知问题、下一步建议 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 环境、测试、提交规范、PR 清单 |
 | [docs/README.md](docs/README.md) | 文档索引 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 进程/线程模型、模块职责、数据流、主题重建 |

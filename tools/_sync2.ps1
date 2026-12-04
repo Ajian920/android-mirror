@@ -29,7 +29,7 @@ foreach ($file in $files) {
 }
 $tree = Invoke-RestMethod -Uri "$api/git/trees" -Headers $h -Method Post -Body (@{ tree = $items } | ConvertTo-Json -Depth 6 -Compress) -ContentType "application/json"
 $parent = (Invoke-RestMethod -Uri "$api/git/ref/heads/main" -Headers $h).object.sha
-$commitBody = @{ message = "docs: add AGENTS.md and refresh update docs"; tree = $tree.sha; parents = @($parent) } | ConvertTo-Json -Depth 4 -Compress
+$commitBody = @{ message = "docs: add AI handoff notes"; tree = $tree.sha; parents = @($parent) } | ConvertTo-Json -Depth 4 -Compress
 $commit = Invoke-RestMethod -Uri "$api/git/commits" -Headers $h -Method Post -Body $commitBody -ContentType "application/json"
 Invoke-RestMethod -Uri "$api/git/refs/heads/main" -Headers $h -Method Patch -Body (@{ sha = $commit.sha } | ConvertTo-Json -Compress) -ContentType "application/json" | Out-Null
 Write-Host "commit: $($commit.sha)"
@@ -38,7 +38,6 @@ $rel = Invoke-RestMethod -Uri "$api/releases/tags/v1.5.5" -Headers $h -Method Ge
 $old = @($rel.assets) | Where-Object { $_.name -eq "AndroidMirror-OpenSource-v1.5.5.zip" }
 if ($old) {
     Invoke-RestMethod -Uri "$api/releases/assets/$($old.id)" -Headers $h -Method Delete | Out-Null
-    Write-Host "removed old source asset"
 }
 $rel = Invoke-RestMethod -Uri "$api/releases/tags/v1.5.5" -Headers $h -Method Get
 $name = "AndroidMirror-OpenSource-v1.5.5.zip"
@@ -49,7 +48,3 @@ $bytes = [System.IO.File]::ReadAllBytes($path)
 $r = Invoke-RestMethod -Uri $upload -Headers $h -Method Post -ContentType "application/octet-stream" -Body $bytes -TimeoutSec 900
 $remote = (Invoke-RestMethod -Uri "$api/releases/assets/$($r.id)" -Headers $h -Method Get).size
 Write-Host "uploaded $name local=$size remote=$remote ok=$($size -eq $remote)"
-
-$latest = Invoke-RestMethod -Uri "$api/releases/latest" -Headers $h -Method Get
-Write-Host "latest: $($latest.tag_name) assets=$(@($latest.assets).Count)"
-foreach ($a in $latest.assets) { Write-Host "  $($a.name) $($a.size)" }
