@@ -406,10 +406,41 @@ class MainWindow:
         else:
             logger.info("版本检查未完成（不影响使用）：%s", result.error or "-")
         try:
-            if dialog.winfo_exists():
+            if hasattr(self, "update_hint"):
+                if result.has_update and result.release is not None:
+                    self.update_hint.configure(
+                        text=f"发现新版本 {result.release.tag}", fg=COLORS["accent_2"]
+                    )
+                elif result.state == "up_to_date":
+                    self.update_hint.configure(
+                        text=f"已是最新版本 v{result.current}", fg=COLORS["success"]
+                    )
+                else:
+                    self.update_hint.configure(text="无法检查更新", fg=COLORS["muted_2"])
+        except tk.TclError:
+            pass
+        try:
+            if dialog is not None and dialog.winfo_exists():
                 dialog.set_check(result)
         except tk.TclError:
             pass
+
+    def open_update_center(self) -> None:
+        if self._download_dialog is not None:
+            try:
+                if self._download_dialog.winfo_exists():
+                    self._download_dialog.lift()
+                    self.check_release_update(self._download_dialog)
+                    return
+            except tk.TclError:
+                pass
+        self.show_download_hub()
+
+    def open_mirrors_dialog(self) -> None:
+        from .dialogs import MirrorLinksDialog
+
+        dialog = MirrorLinksDialog(self.root, open_link=self.open_download_link)
+        dialog.show()
 
     def start_self_update(self) -> None:
         import threading
@@ -458,28 +489,53 @@ class MainWindow:
         threading.Thread(target=work, name="update-download", daemon=True).start()
 
     def _apply_self_update(self, new_exe, tag: str) -> None:
-        from ..selfupdate import current_executable, launch_updater, replace_executable
+        from ..selfupdate import current_executable, launch_updater
 
         dialog = self._download_dialog
-        updater = current_executable().with_name("updater.exe")
+        current = current_executable()
+        helper = current.with_name("updater.exe")
         try:
             if dialog is not None:
                 dialog.finish_progress(True, "下载完成，正在替换并重新打开新版本…")
-            if updater.is_file():
-                logger.info("启动更新器替换程序：%s", tag)
-                launch_updater(updater, current_executable(), new_exe)
-                self.root.after(400, self._finish_close)
-            else:
-                replace_executable(current_executable(), new_exe)
-                logger.info("新版本已就位，请手动重新打开程序")
-                self._notify("更新完成，请重新打开程序", kind="success")
+            if not helper.is_file():
+                # One release shipped without the helper: drop it next to the exe
+                # so the download still ends in a working update.
+                helper = self._extract_updater_helper(current)
+            logger.info("启动更新器替换程序：%s", tag)
+            launch_updater(helper, current, new_exe)
+            self.root.after(500, self._finish_close)
         except Exception as exc:  # noqa: BLE001
-            logger.error("自动替换失败：%s", exc)
+            logger.error("自动更新启动失败：%s", exc)
+            self._notify(f"自动更新失败：{exc}，请使用网盘手动下载", kind="error")
             try:
                 if dialog is not None:
-                    dialog.finish_progress(False, f"替换失败：{exc}")
+                    dialog.finish_progress(False, f"自动更新失败：{exc}")
             except tk.TclError:
                 pass
+
+    def _extract_updater_helper(self, current) -> Path:
+        import sys
+
+        from ..runner import safe_filename
+
+        bundle = getattr(sys, "_MEIPASS", None)
+        if not bundle:
+            raise RuntimeError("缺少 updater.exe")
+        source = Path(bundle) / "updater.exe"
+        target = current.with_name("updater.exe")
+        if not source.is_file():
+            raise RuntimeError("缺少 updater.exe，请使用网盘手动下载")
+        import uuid
+
+        temporary = current.with_name(f"updater_{uuid.uuid4().hex}.exe")
+        temporary.write_bytes(source.read_bytes())
+        try:
+            temporary.replace(target)
+        except OSError:
+            temporary.unlink(missing_ok=True)
+            raise
+        logger.info("已从程序内释放 updater.exe（%s）", safe_filename(target.name))
+        return target
 
     def open_download_link(self, url: str, name: str = "") -> None:
         if not url:
@@ -1577,6 +1633,39 @@ class MainWindow:
                 width=5,
             )
             select.pack(fill="x", pady=(2, 0))
+
+        Divider(card.body, bg=COLORS["border_soft"]).pack(fill="x", pady=(9, 7))
+        update_row = tk.Frame(card.body, bg=COLORS["panel"])
+        update_row.pack(fill="x")
+        self.update_hint = tk.Label(
+            update_row,
+            text="版本更新",
+            bg=COLORS["panel"],
+            fg=COLORS["muted"],
+            font=FONT_TINY,
+            anchor="w",
+        )
+        self.update_hint.pack(side="left")
+        RoundedButton(
+            update_row,
+            "检查更新",
+            self.open_update_center,
+            kind="secondary",
+            width=92,
+            height=26,
+            font=FONT_TINY,
+            parent_bg=COLORS["panel"],
+        ).pack(side="right")
+        RoundedButton(
+            update_row,
+            "网盘下载",
+            self.open_mirrors_dialog,
+            kind="ghost",
+            width=86,
+            height=26,
+            font=FONT_TINY,
+            parent_bg=COLORS["panel"],
+        ).pack(side="right", padx=(0, 6))
 
         Divider(card.body, bg=COLORS["border_soft"]).pack(fill="x", pady=(9, 7))
         self.record_dir_var = tk.StringVar(value=self.settings.record_dir)

@@ -1,4 +1,4 @@
-# 安卓投屏 Free v1.5.0
+# 安卓投屏 Free v1.5.2
 
 一个面向 Windows 的 Android 多设备投屏工具：5 套可实时切换皮肤 + scrcpy 内核，支持无线配对、IP 记忆编辑、自定义端口、设备分组与专属参数、断线看门狗、全局热键、多设备并发投屏、截图/媒体中心和实用工具箱。
 
@@ -75,23 +75,24 @@
 
 ### 版本更新
 
-**只发两个文件**：`AndroidMirror.exe`（主程序）和 `updater.exe`（更新助手），都在同一个文件夹里。
+**只有一个主程序**：`AndroidMirror.exe`，双击即可运行（scrcpy、adb、图标全部打包在里面）。
 
-- 软件启动时会自动检查 GitHub 上的最新版本：
-  - 有新版本：显示“发现新版本 x.y.z”，点 **直接更新** 即可；
-  - 已是最新：显示“已是最新版本”；
-  - 检查失败：不报错、不阻断，照常使用。
+- 启动时会在后台检查 GitHub 最新版本，“启动参数”卡片底部显示状态：
+  - 有新版本：`发现新版本 x.y.z`
+  - 已是最新：`已是最新版本 v1.5.2`
+  - 检查失败：`无法检查更新`（不影响使用）
 - **直接更新**的流程：
   1. 下载新 exe 到 `%APPDATA%\AndroidMirror\updates`
   2. 校验文件大小与 SHA256
-  3. 启动 `updater.exe`，主程序自动退出
-  4. 更新助手等待旧进程结束 → 替换 `AndroidMirror.exe` → 重新打开新版本
-- 如果自动更新不可用，还有三个国内网盘手动下载入口：**光鸭云盘 / 夸克网盘 / 迅雷网盘**。
-- “关于和更新”页也内置同样的入口，随时可以查看或手动更新。
+  3. 启动 `updater.exe`（和主程序同目录；缺失时会自动从程序内释放）
+  4. 主程序退出 → 更新助手替换 `AndroidMirror.exe` → 自动重新打开
+- 参数卡上的 **检查更新** 打开更新窗口，**网盘下载** 打开国内网盘入口。
+- 更新助手是窗口程序，直接双击它只会提示“不需要手动打开”，不会报错。
+- 无法自动更新时，可用三个国内网盘手动下载：**光鸭云盘 / 夸克网盘 / 迅雷网盘**。
 
-![下载窗口](screenshots/ui-download.png)
+![等待更新](screenshots/ui-download.png)
 
-![关于页下载入口](screenshots/ui-about-download.png)
+![网盘入口](screenshots/ui-mirrors.png)
 
 ### 皮肤
 - 5 套深色皮肤：极光紫、深海蓝、翡翠绿、落日橙、石墨灰。
@@ -250,7 +251,7 @@ cd android-mirror
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-脚本会调用 PyInstaller 生成 `dist\AndroidMirror\AndroidMirror.exe`，并复制 `assets`、`vendor`、说明与许可证，最后生成 `dist\AndroidMirror-Free-v1.5.0-win64.zip`。
+脚本会调用 PyInstaller 生成 `dist\AndroidMirror\AndroidMirror.exe`，并复制 `assets`、`vendor`、说明与许可证，最后生成 `dist\AndroidMirror-Free-v1.5.2-win64.zip`。
 
 发布包必须包含整个目录（`AndroidMirror.exe`、`_internal`、`vendor`、`assets`），不能只复制 exe。
 
@@ -260,7 +261,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 python tools/package_source.py
 ```
 
-输出 `dist\AndroidMirror-OpenSource-v1.5.0.zip`，包含源码、vendor、测试、文档、CI、截图，并自动排除构建产物和运行数据。源码包解压后可直接运行、测试和重新打包。
+输出 `dist\AndroidMirror-OpenSource-v1.5.2.zip`，包含源码、vendor、测试、文档、CI、截图，并自动排除构建产物和运行数据。源码包解压后可直接运行、测试和重新打包。
 
 ## 常见问题
 

@@ -12,6 +12,7 @@ from ..config import (
     FPS_OPTIONS,
     RESOLUTION_OPTIONS,
 )
+from ..paths import DOWNLOAD_LINKS
 from .theme import COLORS, FONT_BODY, FONT_H2, FONT_H3, FONT_MONO_SMALL, FONT_SMALL, FONT_TINY, rgb_to_colorref
 from .widgets import CheckField, Divider, EntryBox, RoundedButton, SelectBox
 
@@ -862,3 +863,90 @@ class WirelessPairDialog(BaseDialog):
         except tk.TclError:
             pass
 
+
+class MirrorLinksDialog(BaseDialog):
+    """Small window that only lists the domestic mirror downloads."""
+
+    def __init__(
+        self,
+        parent: tk.Misc,
+        *,
+        open_link: Callable[[str, str], None],
+    ) -> None:
+        super().__init__(
+            parent,
+            "手动下载",
+            "国内网盘入口 · 打开后自行下载并解压覆盖",
+            width=560,
+            height=380,
+        )
+        self._open_link = open_link
+        tk.Label(
+            self.body,
+            text="如果自动更新无法使用，可以在这里打开网盘手动下载最新版本。",
+            bg=COLORS["bg_soft"],
+            fg=COLORS["text_soft"],
+            font=FONT_SMALL,
+            justify="left",
+            wraplength=470,
+            padx=12,
+            pady=10,
+            anchor="w",
+        ).pack(fill="x")
+        grid = tk.Frame(self.body, bg=COLORS["bg"])
+        grid.pack(fill="x", pady=(10, 0))
+        grid.grid_columnconfigure(0, weight=1)
+        grid.grid_columnconfigure(1, weight=1)
+        rows = [item for item in DOWNLOAD_LINKS if item[0] == "pan"]
+        for index, (_kind, name, hint, url) in enumerate(rows):
+            row, column = divmod(index, 2)
+            tile = tk.Frame(
+                grid,
+                bg=COLORS["panel"],
+                highlightthickness=1,
+                highlightbackground=COLORS["border_soft"],
+            )
+            tile.grid(
+                row=row,
+                column=column,
+                sticky="ew",
+                padx=(0 if column == 0 else 6, 0),
+                pady=(0, 6),
+            )
+            tk.Label(
+                tile,
+                text=name,
+                bg=COLORS["panel"],
+                fg=COLORS["text"],
+                font=FONT_H3,
+                anchor="w",
+            ).pack(fill="x", padx=10, pady=(8, 0))
+            tk.Label(
+                tile,
+                text=hint,
+                bg=COLORS["panel"],
+                fg=COLORS["muted_2"],
+                font=FONT_TINY,
+                anchor="w",
+            ).pack(fill="x", padx=10)
+            RoundedButton(
+                tile,
+                "打开链接",
+                lambda u=url, n=name: self._open_link(u, n),
+                kind="secondary" if index else "primary",
+                width=92,
+                height=28,
+                font=FONT_TINY,
+                parent_bg=COLORS["panel"],
+            ).pack(anchor="w", padx=10, pady=(6, 9))
+        actions = tk.Frame(self.body, bg=COLORS["bg"])
+        actions.pack(side="bottom", fill="x", pady=(10, 4))
+        RoundedButton(
+            actions,
+            "关闭",
+            self.close,
+            kind="secondary",
+            width=96,
+            height=34,
+            parent_bg=COLORS["bg"],
+        ).pack(side="right")

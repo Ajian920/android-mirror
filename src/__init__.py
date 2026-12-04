@@ -1,3 +1,3 @@
 """Android Mirror Free - a friendly Windows front-end for scrcpy."""
 
-__version__ = "1.5.0"
+__version__ = "1.5.2"

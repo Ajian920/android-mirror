@@ -88,6 +88,26 @@ def parse_release(payload: object) -> ReleaseInfo | None:
     if version is None:
         return None
     assets = payload.get("assets") if isinstance(payload.get("assets"), list) else []
+    body = str(payload.get("body", "") or "")
+    manifest = load_manifest()
+    if manifest:
+        exe_url = str(manifest.get("exe_url", "") or "")
+        try:
+            exe_size = int(manifest.get("exe_size") or 0)
+        except (TypeError, ValueError):
+            exe_size = 0
+        digest = str(manifest.get("exe_sha256", "") or "").strip().lower()
+        page_url = str(manifest.get("page_url", "") or payload.get("html_url", "") or REPOSITORY_URL)
+        return ReleaseInfo(
+            tag=tag,
+            version=version,
+            name=str(payload.get("name", "") or tag)[:120],
+            notes=body[:2000],
+            page_url=page_url[:500],
+            exe_url=exe_url[:500],
+            exe_size=exe_size,
+            exe_sha256=digest[:64] if len(digest) == 64 else "",
+        )
     exe_url = ""
     exe_size = 0
     for asset in assets:
@@ -106,7 +126,6 @@ def parse_release(payload: object) -> ReleaseInfo | None:
             exe_size = 0
         break
     digest = ""
-    body = str(payload.get("body", "") or "")
     for line in body.splitlines():
         lowered = line.lower()
         if "sha256" in lowered and "exe" in lowered:
@@ -252,7 +271,35 @@ def launch_updater(updater: Path, target: Path, new_file: Path) -> subprocess.Po
 
 
 def wait_for_exit(pid: int, timeout: float = 30.0) -> bool:
-    deadline = time.time() + timeout
+    """Wait until the process is gone (``os.kill(pid, 0)`` is not a probe on Windows)."""
+    if pid <= 0:
+        return True
+    started = time.time()
+    if os.name == "nt":
+        import ctypes
+
+        synchronize = 0x00100000
+        query_limited = 0x1000
+        kernel32 = ctypes.windll.kernel32
+        kernel32.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+        kernel32.OpenProcess.restype = ctypes.c_void_p
+        kernel32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+        kernel32.WaitForSingleObject.restype = ctypes.c_ulong
+        kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+        handle = kernel32.OpenProcess(synchronize | query_limited, False, int(pid))
+        if not handle:
+            return True
+        try:
+            result = kernel32.WaitForSingleObject(handle, int(max(0.0, timeout) * 1000))
+            if result == 0:
+                return True
+        finally:
+            kernel32.CloseHandle(handle)
+            try:
+                _write_status(f"wait_for_exit: pid {pid} still running after {time.time() - started:.1f}s")
+            except Exception:  # noqa: BLE001
+                pass
+    deadline = time.time() + max(0.0, timeout - (time.time() - started))
     while time.time() < deadline:
         try:
             os.kill(pid, 0)
@@ -264,45 +311,121 @@ def wait_for_exit(pid: int, timeout: float = 30.0) -> bool:
     return False
 
 
-def replace_executable(target: Path, new_file: Path) -> None:
+def replace_executable(
+    target: Path, new_file: Path, retries: int = 90, delay: float = 0.34
+) -> None:
     """Swap the running executable. Retries while the old file is still locked."""
     backup = target.with_suffix(".old")
-    deadline = time.time() + 30
     last_error: Exception | None = None
-    while time.time() < deadline:
+    try:
+        if backup.exists():
+            backup.unlink()
+    except OSError:
+        pass
+    for _attempt in range(max(1, retries)):
         try:
-            if backup.exists():
-                backup.unlink(missing_ok=True)
             if target.exists():
                 target.rename(backup)
             shutil.copy2(new_file, target)
-            backup.unlink(missing_ok=True)
+            try:
+                backup.unlink(missing_ok=True)
+            except OSError:
+                _schedule_delete_on_reboot([backup])
             return
         except OSError as exc:
             last_error = exc
-            time.sleep(0.3)
+            time.sleep(delay)
     raise RuntimeError(f"更新失败：{last_error}")
 
 
-def updater_main(argv: list[str]) -> int:
-    """Entry point used by the bundled ``updater.exe`` helper."""
-    import argparse
+def _schedule_delete_on_reboot(paths: list[Path]) -> None:
+    """Ask Windows to remove leftovers on the next boot (MOVEFILE_DELAY_UNTIL_REBOOT)."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
 
-    parser = argparse.ArgumentParser(description="Android Mirror Free updater")
-    parser.add_argument("--pid", type=int, default=0)
-    parser.add_argument("--target", required=True)
-    parser.add_argument("--new", required=True)
-    parser.add_argument("--restart", action="store_true")
-    args = parser.parse_args(argv)
+        kernel32 = ctypes.windll.kernel32
+        for path in paths:
+            kernel32.MoveFileExW(str(path), None, 0x4)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def load_manifest(path: Path | None = None) -> dict:
+    """Read the ``update.json`` manifest placed next to the executable."""
+    if path is None:
+        path = current_executable().with_name("update.json")
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _write_status(line: str) -> None:
+    """Log to the update log file (the helper has no console when frozen)."""
+    try:
+        log_path = Path(os.environ.get("APPDATA", str(Path.home()))) / "AndroidMirror" / "logs"
+        log_path.mkdir(parents=True, exist_ok=True)
+        with open(log_path / "updater.log", "a", encoding="utf-8") as handle:
+            handle.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {line}\n")
+    except OSError:
+        pass
+
+
+def _is_interactive() -> bool:
+    """True when the helper may show dialogs (skipped during tests/automation)."""
+    return os.environ.get("ANDROID_MIRROR_NO_DIALOG") != "1"
+
+
+def _show_message(text: str) -> None:
+    """Show a small MessageBox when running as a windowed executable."""
+    if not _is_interactive():
+        _write_status(text.replace("\n", " | "))
+        return
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(0, text, "安卓投屏 Free 更新工具", 0x40)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def updater_main(argv: list[str]) -> int:
+    """Entry point used by the bundled ``updater.exe`` helper.
+
+    The helper is a windowed executable, so it must never touch ``sys.stdout``:
+    when started without arguments it shows a short explanation instead.
+    """
+    if not argv:
+        _show_message(
+            "这是自动更新助手，不需要手动打开。\n\n"
+            "请双击 AndroidMirror.exe 运行主程序；\n"
+            "程序检查到新版本后会自动调用本文件完成替换。"
+        )
+        return 0
+
+    parser = _build_updater_parser()
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit:
+        return 2
 
     target = Path(args.target)
     new_file = Path(args.new)
+    _write_status(f"updater start: pid={args.pid} target={target} new={new_file}")
     if args.pid:
         wait_for_exit(args.pid, timeout=60)
     try:
         replace_executable(target, new_file)
-    except Exception:
+    except Exception as exc:  # noqa: BLE001
+        _write_status(f"replace failed: {exc}")
+        _show_message(f"更新失败：{exc}\n\n请从网盘手动下载最新版本。")
         return 1
+    _write_status("replace ok")
     try:
         new_file.unlink(missing_ok=True)
     except OSError:
@@ -315,9 +438,25 @@ def updater_main(argv: list[str]) -> int:
                 close_fds=True,
                 creationflags=CREATE_NEW_PROCESS_GROUP,
             )
-        except OSError:
-            pass
+            _write_status("restarted app")
+        except OSError as exc:
+            _write_status(f"restart failed: {exc}")
     return 0
+
+
+def _build_updater_parser():
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        prog="updater.exe",
+        description="Android Mirror Free updater helper (called automatically)",
+        add_help=False,
+    )
+    parser.add_argument("--pid", type=int, default=0)
+    parser.add_argument("--target", required=True)
+    parser.add_argument("--new", required=True)
+    parser.add_argument("--restart", action="store_true")
+    return parser
 
 
 def is_supported_executable(path: Path) -> bool:

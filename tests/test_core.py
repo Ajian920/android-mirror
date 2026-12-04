@@ -370,6 +370,23 @@ class SelfUpdateTests(unittest.TestCase):
         self.assertEqual(release.exe_size, 123456)
         self.assertEqual(release.exe_sha256, "b" * 64)
 
+    def test_parse_release_uses_manifest_when_present(self) -> None:
+        from src import selfupdate
+
+        original = selfupdate.load_manifest
+        selfupdate.load_manifest = lambda path=None: {
+            "exe_url": "https://example.com/AndroidMirror.exe",
+            "exe_size": 999,
+            "exe_sha256": "c" * 64,
+        }
+        try:
+            release = parse_release({"tag_name": "v1.6.0", "assets": []})
+        finally:
+            selfupdate.load_manifest = original
+        self.assertEqual(release.exe_url, "https://example.com/AndroidMirror.exe")
+        self.assertEqual(release.exe_size, 999)
+        self.assertEqual(release.exe_sha256, "c" * 64)
+
     def test_parse_release_requires_tag(self) -> None:
         self.assertIsNone(parse_release({"name": "x"}))
         self.assertIsNone(parse_release("bad"))
@@ -388,6 +405,24 @@ class SelfUpdateTests(unittest.TestCase):
         self.assertIn("--target", args)
         self.assertTrue(any(str(Path("C:/app/AndroidMirror.exe")) == arg for arg in args))
         self.assertIn("--restart", args)
+
+    def test_updater_without_arguments_does_not_crash(self) -> None:
+        # Windowed builds have no stdout: running updater.exe by hand must not raise.
+        import os
+
+        previous = os.environ.get("ANDROID_MIRROR_NO_DIALOG")
+        os.environ["ANDROID_MIRROR_NO_DIALOG"] = "1"
+        try:
+            self.assertEqual(updater_main([]), 0)
+        finally:
+            if previous is None:
+                os.environ.pop("ANDROID_MIRROR_NO_DIALOG", None)
+            else:
+                os.environ["ANDROID_MIRROR_NO_DIALOG"] = previous
+
+    def test_updater_bad_arguments_exit_cleanly(self) -> None:
+        self.assertEqual(updater_main(["--nope"]), 2)
+        self.assertEqual(updater_main(["--pid", "1"]), 2)
 
     def test_replace_executable_swaps_files(self) -> None:
         from src.selfupdate import replace_executable
