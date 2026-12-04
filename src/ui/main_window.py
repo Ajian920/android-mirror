@@ -366,7 +366,6 @@ class MainWindow:
         self._download_dialog = DownloadDialog(
             self.root,
             open_link=self.open_download_link,
-            on_update=self.start_self_update,
             on_recheck=lambda: self.check_release_update(self._download_dialog),
         )
         self._download_dialog.show()
@@ -445,101 +444,6 @@ class MainWindow:
 
         dialog = MirrorLinksDialog(self.root, open_link=self.open_download_link)
         dialog.show()
-
-    def start_self_update(self) -> None:
-        import threading
-
-        from ..selfupdate import download_exe, is_frozen, launch_updater
-
-        result = getattr(self, "_release_check", None)
-        dialog = self._download_dialog
-        if not (result and result.has_update and result.release):
-            if dialog is not None:
-                try:
-                    dialog.finish_progress(False, "没有可用的自动更新，请使用网盘下载。")
-                except (AttributeError, tk.TclError):
-                    pass
-            return
-        if not is_frozen():
-            self._notify("源码运行时无法自动替换，请使用打包后的 exe", kind="warning")
-            return
-        download_dir = data_root() / "updates"
-        dialog_ref = dialog
-
-        def progress(received: int, total: int) -> None:
-            if dialog_ref is not None:
-                dialog_ref.update_progress(received, total)
-
-        def work() -> None:
-            try:
-                if dialog_ref is not None:
-                    dialog_ref.begin_progress("正在下载新版本…")
-                path = download_exe(
-                    result.release,
-                    download_dir,
-                    on_progress=lambda r, t: self._post(progress, r, t),
-                )
-            except Exception as exc:  # noqa: BLE001
-                logger.error("自动更新下载失败：%s", exc)
-                if dialog_ref is not None:
-                    self._post(
-                        dialog_ref.finish_progress,
-                        False,
-                        f"下载失败：{exc}，请试试国内网盘。",
-                    )
-                return
-            self._post(self._apply_self_update, path, result.release.tag)
-
-        threading.Thread(target=work, name="update-download", daemon=True).start()
-
-    def _apply_self_update(self, new_exe, tag: str) -> None:
-        from ..selfupdate import current_executable, launch_updater
-
-        dialog = self._download_dialog
-        current = current_executable()
-        helper = current.with_name("updater.exe")
-        try:
-            if dialog is not None:
-                dialog.finish_progress(True, "下载完成，正在替换并重新打开新版本…")
-            if not helper.is_file():
-                # One release shipped without the helper: drop it next to the exe
-                # so the download still ends in a working update.
-                helper = self._extract_updater_helper(current)
-            logger.info("启动更新器替换程序：%s", tag)
-            launch_updater(helper, current, new_exe)
-            self.root.after(500, self._finish_close)
-        except Exception as exc:  # noqa: BLE001
-            logger.error("自动更新启动失败：%s", exc)
-            self._notify(f"自动更新失败：{exc}，请使用网盘手动下载", kind="error")
-            try:
-                if dialog is not None:
-                    dialog.finish_progress(False, f"自动更新失败：{exc}")
-            except tk.TclError:
-                pass
-
-    def _extract_updater_helper(self, current) -> Path:
-        import sys
-
-        from ..runner import safe_filename
-
-        bundle = getattr(sys, "_MEIPASS", None)
-        if not bundle:
-            raise RuntimeError("缺少 updater.exe")
-        source = Path(bundle) / "updater.exe"
-        target = current.with_name("updater.exe")
-        if not source.is_file():
-            raise RuntimeError("缺少 updater.exe，请使用网盘手动下载")
-        import uuid
-
-        temporary = current.with_name(f"updater_{uuid.uuid4().hex}.exe")
-        temporary.write_bytes(source.read_bytes())
-        try:
-            temporary.replace(target)
-        except OSError:
-            temporary.unlink(missing_ok=True)
-            raise
-        logger.info("已从程序内释放 updater.exe（%s）", safe_filename(target.name))
-        return target
 
     def open_download_link(self, url: str, name: str = "") -> None:
         if not url:
