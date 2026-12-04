@@ -26,18 +26,21 @@ class DownloadDialog(BaseDialog):
         *,
         open_link: Callable[[str, str], None],
         on_update: Callable[[], None] | None = None,
+        on_recheck: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(
             parent,
             "版本更新",
             f"当前版本 v{APP_VERSION} · 可以一键更新到最新版",
             width=640,
-            height=520,
+            height=560,
         )
         self._open_link = open_link
         self._on_update = on_update
+        self._on_recheck = on_recheck
         self._check: UpdateCheck | None = None
         self._busy = False
+        self._primary_mode = "update"
         self.progress = tk.Canvas(
             self.body, height=8, bg=COLORS["bg"], highlightthickness=0, bd=0
         )
@@ -120,6 +123,34 @@ class DownloadDialog(BaseDialog):
         self._apply(lambda: self.hero.configure(
             text="正在检查新版本…", fg=COLORS["text_soft"]
         ))
+        self._apply(lambda: self._set_primary_mode("update"))
+
+    def _set_primary_mode(self, mode: str) -> None:
+        """mode: update (self update) | retry (re-check) | page (browser)."""
+        self._primary_mode = mode
+        if mode == "update":
+            self.primary_btn.set_text("立即更新")
+            self.primary_btn.set_enabled(True)
+        elif mode == "retry":
+            self.primary_btn.set_text("重新检查")
+            self.primary_btn.set_enabled(True)
+        else:
+            self.primary_btn.set_text("打开发布页")
+            self.primary_btn.set_enabled(True)
+
+    def set_offline(self, error: str = "") -> None:
+        """Checking failed: never jump to GitHub, offer a retry instead."""
+        reason = (error or "").strip()
+        text = "暂时无法检查更新"
+        if reason:
+            text += f"（{reason[:60]}）"
+        text += "。可以先继续使用，稍后点“重新检查”。"
+        self._apply(lambda: self.hero.configure(text=text, fg=COLORS["muted"]))
+        self._apply(lambda: self._set_primary_mode("retry"))
+        self._apply(lambda: self.primary_label.configure(
+            text="检查失败不会打开网页，也不会影响正常使用。"
+        ))
+        self._apply(self._close_progress)
 
     def set_check(self, check: UpdateCheck) -> None:
         self._check = check
@@ -128,7 +159,7 @@ class DownloadDialog(BaseDialog):
             summary = notes[0][:80] if notes else "更新后体验更完整的功能与更稳定的投屏。"
             text = f"发现新版本 {check.release.tag}，可以直接更新并自动重启。\n{summary}"
             self._apply(lambda: self.hero.configure(text=text, fg=COLORS["accent_2"]))
-            self._apply(lambda: self.primary_btn.set_enabled(True))
+            self._apply(lambda: self._set_primary_mode("update"))
             self._apply(lambda: self.primary_label.configure(
                 text="下载完成后会替换当前程序，并自动重新打开新版本。"
             ))
@@ -139,16 +170,10 @@ class DownloadDialog(BaseDialog):
                 fg=COLORS["success"],
             ))
             self._apply(lambda: self.primary_btn.set_enabled(False))
+            self._apply(lambda: self.primary_btn.set_text("已是最新"))
             self._apply(lambda: self.primary_label.configure(text="没有可用的自动更新。"))
         else:
-            self._apply(lambda: self.hero.configure(
-                text="暂时无法检查更新，可以继续使用当前版本，或从下面网盘手动下载最新版。",
-                fg=COLORS["muted"],
-            ))
-            self._apply(lambda: self.primary_btn.set_enabled(False))
-            self._apply(lambda: self.primary_label.configure(
-                text="无法连接更新服务，试试国内网盘。"
-            ))
+            self._apply(lambda: self.set_offline(check.error))
         self._apply(self._close_progress)
 
     def begin_progress(self, label: str) -> None:
@@ -207,9 +232,24 @@ class DownloadDialog(BaseDialog):
     def _primary(self) -> None:
         if self._busy:
             return
+        mode = getattr(self, "_primary_mode", "update")
+        if mode == "retry":
+            if self._on_recheck is not None:
+                self._on_recheck()
+            return
         check = self._check
-        if check is not None and check.has_update and self._on_update is not None and is_frozen():
+        if (
+            check is not None
+            and check.has_update
+            and self._on_update is not None
+        ):
             self._on_update()
+            return
+        if self._on_update is not None and is_frozen():
+            # Bundled build without a resolved release: explain instead of jumping out.
+            self.primary_label.configure(
+                text="暂时没有可用的更新信息，请点“重新检查”或使用下面的网盘。"
+            )
             return
         self._open_link(DOWNLOAD_LINKS[0][3], DOWNLOAD_LINKS[0][1])
 

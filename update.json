@@ -1,7 +1,7 @@
 ﻿{
     "exe_url":  "https://github.com/Ajian920/android-mirror/releases/latest/download/AndroidMirror.exe",
-    "exe_size":  32706616,
-    "exe_sha256":  "8bff2104dfab3802570706855a507f42cc4c859cce552b72b64bb6bbb52eaecc",
+    "exe_size":  32708080,
+    "exe_sha256":  "3d044cf7bef9972a2d69649cc4ccc903908f0fa58c7b3552dcc5136821682d8c",
     "page_url":  "https://github.com/Ajian920/android-mirror/releases/latest",
     "notes":  "Auto update downloads AndroidMirror.exe from this URL, verifies it and replaces the running program."
 }

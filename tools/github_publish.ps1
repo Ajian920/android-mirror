@@ -122,10 +122,14 @@ $release = Invoke-Api -Uri "$repoApi/releases/tags/v$Version"
 foreach ($asset in $Assets) {
     $path = (Resolve-Path $asset).Path
     $name = Split-Path -Leaf $path
+    $size = (Get-Item -LiteralPath $path).Length
     $uploadUrl = $release.upload_url.Replace("{?name,label}", "?name=$([uri]::EscapeDataString($name))")
     $bytes = [System.IO.File]::ReadAllBytes($path)
     $resp = Invoke-RestMethod -Uri $uploadUrl -Headers $headers -Method Post -ContentType "application/octet-stream" -Body $bytes -TimeoutSec 900
-    Write-Host "asset: $name ($([math]::Round($resp.size / 1MB, 2)) MB)"
+    $verified = (Invoke-Api -Uri "$repoApi/releases/assets/$($resp.id)").size
+    $mb = [math]::Round($size / 1MB, 2)
+    Write-Host "asset: $name ($mb MB) uploaded=$($resp.state) remote_size=$verified local_size=$size"
+    if ($verified -ne $size) { throw "asset size mismatch for $name" }
 }
 
 $final = Invoke-Api -Uri "$repoApi/releases/latest"

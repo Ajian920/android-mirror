@@ -13,7 +13,7 @@ from pathlib import Path
 
 APP_NAME = "AndroidMirror"
 APP_DISPLAY_NAME = "安卓投屏 Free"
-APP_VERSION = "1.5.2"
+APP_VERSION = "1.5.4"
 APP_BUILD = "2026.12"
 APP_ID = "AndroidMirror.Free.Desktop.1"
 

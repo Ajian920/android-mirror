@@ -367,6 +367,7 @@ class MainWindow:
             self.root,
             open_link=self.open_download_link,
             on_update=self.start_self_update,
+            on_recheck=lambda: self.check_release_update(self._download_dialog),
         )
         self._download_dialog.show()
         self.check_release_update(self._download_dialog)
@@ -421,7 +422,10 @@ class MainWindow:
             pass
         try:
             if dialog is not None and dialog.winfo_exists():
-                dialog.set_check(result)
+                if result.has_update or result.state == "up_to_date":
+                    dialog.set_check(result)
+                else:
+                    dialog.set_offline(result.error)
         except tk.TclError:
             pass
 
