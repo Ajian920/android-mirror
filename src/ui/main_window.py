@@ -160,6 +160,7 @@ class MainWindow:
         self._update_dialog = None
         self._update_auto_shown = False
         self._download_dialog = None
+        self._release_check = None
         self._ui_ready = False
         self._ui_queue: queue.Queue = queue.Queue()
         self._log_queue: queue.Queue = queue.Queue()
@@ -352,7 +353,7 @@ class MainWindow:
 
     # -------------------------------------------------------------- download hub
     def show_download_hub(self) -> None:
-        """Show the download choices on every launch (no version check)."""
+        """Show version status plus one-click update and the domestic mirrors."""
         if self._closing:
             return
         if self._download_dialog is not None:
@@ -362,8 +363,123 @@ class MainWindow:
                     return
             except tk.TclError:
                 pass
-        self._download_dialog = DownloadDialog(self.root, open_link=self.open_download_link)
+        self._download_dialog = DownloadDialog(
+            self.root,
+            open_link=self.open_download_link,
+            on_update=self.start_self_update,
+        )
         self._download_dialog.show()
+        self.check_release_update(self._download_dialog)
+
+    def check_release_update(self, dialog=None) -> None:
+        import threading
+
+        from ..selfupdate import check_for_release
+
+        target = dialog or self._download_dialog
+        if target is None:
+            return
+        try:
+            target.set_checking()
+        except (AttributeError, tk.TclError):
+            pass
+
+        def work() -> None:
+            try:
+                result = check_for_release()
+            except Exception as exc:  # noqa: BLE001
+                from ..selfupdate import UpdateCheck
+
+                result = UpdateCheck(state="offline", error=str(exc))
+            self._post(self._on_release_check, result, target)
+
+        threading.Thread(target=work, name="release-check", daemon=True).start()
+
+    def _on_release_check(self, result, dialog) -> None:
+        self._release_check = result
+        if self._closing:
+            return
+        if result.has_update and result.release is not None:
+            logger.info("发现新版本：%s（当前 %s）", result.release.tag, result.version)
+        elif result.state == "up_to_date":
+            logger.info("版本检查：已是最新版本")
+        else:
+            logger.info("版本检查未完成（不影响使用）：%s", result.error or "-")
+        try:
+            if dialog.winfo_exists():
+                dialog.set_check(result)
+        except tk.TclError:
+            pass
+
+    def start_self_update(self) -> None:
+        import threading
+
+        from ..selfupdate import download_exe, is_frozen, launch_updater
+
+        result = getattr(self, "_release_check", None)
+        dialog = self._download_dialog
+        if not (result and result.has_update and result.release):
+            if dialog is not None:
+                try:
+                    dialog.finish_progress(False, "没有可用的自动更新，请使用网盘下载。")
+                except (AttributeError, tk.TclError):
+                    pass
+            return
+        if not is_frozen():
+            self._notify("源码运行时无法自动替换，请使用打包后的 exe", kind="warning")
+            return
+        download_dir = data_root() / "updates"
+        dialog_ref = dialog
+
+        def progress(received: int, total: int) -> None:
+            if dialog_ref is not None:
+                dialog_ref.update_progress(received, total)
+
+        def work() -> None:
+            try:
+                if dialog_ref is not None:
+                    dialog_ref.begin_progress("正在下载新版本…")
+                path = download_exe(
+                    result.release,
+                    download_dir,
+                    on_progress=lambda r, t: self._post(progress, r, t),
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.error("自动更新下载失败：%s", exc)
+                if dialog_ref is not None:
+                    self._post(
+                        dialog_ref.finish_progress,
+                        False,
+                        f"下载失败：{exc}，请试试国内网盘。",
+                    )
+                return
+            self._post(self._apply_self_update, path, result.release.tag)
+
+        threading.Thread(target=work, name="update-download", daemon=True).start()
+
+    def _apply_self_update(self, new_exe, tag: str) -> None:
+        from ..selfupdate import current_executable, launch_updater, replace_executable
+
+        dialog = self._download_dialog
+        updater = current_executable().with_name("updater.exe")
+        try:
+            if dialog is not None:
+                dialog.finish_progress(True, "下载完成，正在替换并重新打开新版本…")
+            if updater.is_file():
+                logger.info("启动更新器替换程序：%s", tag)
+                launch_updater(updater, current_executable(), new_exe)
+                self.root.after(400, self._finish_close)
+            else:
+                replace_executable(current_executable(), new_exe)
+                logger.info("新版本已就位，请手动重新打开程序")
+                self._notify("更新完成，请重新打开程序", kind="success")
+        except Exception as exc:  # noqa: BLE001
+            logger.error("自动替换失败：%s", exc)
+            try:
+                if dialog is not None:
+                    dialog.finish_progress(False, f"替换失败：{exc}")
+            except tk.TclError:
+                pass
 
     def open_download_link(self, url: str, name: str = "") -> None:
         if not url:

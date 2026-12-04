@@ -1,4 +1,4 @@
-# 安卓投屏 Free v1.4.5
+# 安卓投屏 Free v1.5.0
 
 一个面向 Windows 的 Android 多设备投屏工具：5 套可实时切换皮肤 + scrcpy 内核，支持无线配对、IP 记忆编辑、自定义端口、设备分组与专属参数、断线看门狗、全局热键、多设备并发投屏、截图/媒体中心和实用工具箱。
 
@@ -73,16 +73,21 @@
   - `Ctrl+Alt+M` 显示 / 最小化主窗口
 - 热键和看门狗开关位于“工具箱 → 自动化与全局热键”，设置会持久保存。
 
-### 启动下载窗口
-- 每次启动软件都会弹出“下载最新版本”窗口，提示当前版本可能偏低。
-- 下载入口按顺序显示：
-  1. **直接更新**（GitHub 最新 Release）
-  2. **光鸭云盘**
-  3. **夸克网盘**
-  4. **迅雷网盘**
-- 关闭窗口即可正常使用，不做版本检查、不联网、不阻断任何功能。
-- **“关于和更新”页也内置同样的四个下载入口**，并可用“打开下载窗口”再次弹出启动时的窗口。
-- 链接集中配置在 `src/paths.py` 的 `DOWNLOAD_LINKS`，改一次即可全局生效。
+### 版本更新
+
+**只发两个文件**：`AndroidMirror.exe`（主程序）和 `updater.exe`（更新助手），都在同一个文件夹里。
+
+- 软件启动时会自动检查 GitHub 上的最新版本：
+  - 有新版本：显示“发现新版本 x.y.z”，点 **直接更新** 即可；
+  - 已是最新：显示“已是最新版本”；
+  - 检查失败：不报错、不阻断，照常使用。
+- **直接更新**的流程：
+  1. 下载新 exe 到 `%APPDATA%\AndroidMirror\updates`
+  2. 校验文件大小与 SHA256
+  3. 启动 `updater.exe`，主程序自动退出
+  4. 更新助手等待旧进程结束 → 替换 `AndroidMirror.exe` → 重新打开新版本
+- 如果自动更新不可用，还有三个国内网盘手动下载入口：**光鸭云盘 / 夸克网盘 / 迅雷网盘**。
+- “关于和更新”页也内置同样的入口，随时可以查看或手动更新。
 
 ![下载窗口](screenshots/ui-download.png)
 
@@ -245,7 +250,7 @@ cd android-mirror
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-脚本会调用 PyInstaller 生成 `dist\AndroidMirror\AndroidMirror.exe`，并复制 `assets`、`vendor`、说明与许可证，最后生成 `dist\AndroidMirror-Free-v1.4.5-win64.zip`。
+脚本会调用 PyInstaller 生成 `dist\AndroidMirror\AndroidMirror.exe`，并复制 `assets`、`vendor`、说明与许可证，最后生成 `dist\AndroidMirror-Free-v1.5.0-win64.zip`。
 
 发布包必须包含整个目录（`AndroidMirror.exe`、`_internal`、`vendor`、`assets`），不能只复制 exe。
 
@@ -255,7 +260,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 python tools/package_source.py
 ```
 
-输出 `dist\AndroidMirror-OpenSource-v1.4.5.zip`，包含源码、vendor、测试、文档、CI、截图，并自动排除构建产物和运行数据。源码包解压后可直接运行、测试和重新打包。
+输出 `dist\AndroidMirror-OpenSource-v1.5.0.zip`，包含源码、vendor、测试、文档、CI、截图，并自动排除构建产物和运行数据。源码包解压后可直接运行、测试和重新打包。
 
 ## 常见问题
 

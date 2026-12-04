@@ -3,7 +3,7 @@
 All notable changes to Android Mirror Free are recorded here.
 The format is inspired by Keep a Changelog; versions use `MAJOR.MINOR.PATCH`.
 
-## [1.4.5] - 2026-12-04
+## [1.5.0] - 2026-12-04
 
 ### Changed
 

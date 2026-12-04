@@ -8,7 +8,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .paths import app_root, vendor_dir
+from .paths import app_root, bundle_root, vendor_dir
 
 CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
@@ -34,6 +34,7 @@ def _search_scrcpy() -> Path | None:
 
     candidates = [
         vendor_dir() / "scrcpy.exe",
+        bundle_root() / "vendor" / "scrcpy" / "scrcpy.exe",
         app_root() / "scrcpy" / "scrcpy.exe",
         app_root() / "scrcpy.exe",
         Path.home() / "scrcpy" / "scrcpy.exe",
@@ -64,6 +65,7 @@ def _search_adb(scrcpy: Path | None) -> Path | None:
     candidates.extend(
         [
             vendor_dir() / "adb.exe",
+            bundle_root() / "vendor" / "scrcpy" / "adb.exe",
             app_root() / "vendor" / "platform-tools" / "adb.exe",
             Path(os.environ.get("LOCALAPPDATA", "")) / "Android" / "Sdk" / "platform-tools" / "adb.exe",
             Path(os.environ.get("USERPROFILE", "")) / "AppData" / "Local" / "Android" / "Sdk" / "platform-tools" / "adb.exe",

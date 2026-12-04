@@ -18,6 +18,7 @@ from src.devices import (
 )
 from src.paths import DOWNLOAD_LINKS
 from src.runner import LaunchConfig, build_scrcpy_command, make_record_path, safe_filename
+from src.selfupdate import ReleaseInfo, parse_release, updater_main
 from src.updater import Manifest, Version, evaluate_manifest, is_allowed_url
 from src.ui.theme import (
     COLORS,
@@ -343,6 +344,62 @@ class DownloadHubTests(unittest.TestCase):
         self.assertIn("pan.xunlei.com", hosts)
         self.assertIn("www.guangyapan.com", hosts)
         self.assertIn("github.com", hosts[0])
+
+
+class SelfUpdateTests(unittest.TestCase):
+    PAYLOAD = {
+        "tag_name": "v1.5.0",
+        "name": "Android Mirror Free v1.5.0",
+        "body": "notes\nSHA256 exe: " + "b" * 64,
+        "html_url": "https://github.com/Ajian920/android-mirror/releases/tag/v1.5.0",
+        "assets": [
+            {"name": "AndroidMirror-OpenSource-v1.5.0.zip", "browser_download_url": "https://x/y.zip"},
+            {
+                "name": "AndroidMirror.exe",
+                "browser_download_url": "https://github.com/Ajian920/android-mirror/releases/download/v1.5.0/AndroidMirror.exe",
+                "size": 123456,
+            },
+        ],
+    }
+
+    def test_parse_release_assets(self) -> None:
+        release = parse_release(self.PAYLOAD)
+        self.assertIsNotNone(release)
+        self.assertEqual(str(release.version), "1.5.0")
+        self.assertTrue(release.exe_url.endswith("AndroidMirror.exe"))
+        self.assertEqual(release.exe_size, 123456)
+        self.assertEqual(release.exe_sha256, "b" * 64)
+
+    def test_parse_release_requires_tag(self) -> None:
+        self.assertIsNone(parse_release({"name": "x"}))
+        self.assertIsNone(parse_release("bad"))
+        release = parse_release({"tag_name": "v1.0.0", "assets": []})
+        self.assertIsNotNone(release)
+        self.assertEqual(release.exe_url, "")
+
+    def test_updater_arguments_and_replace(self) -> None:
+        from src.selfupdate import updater_arguments
+
+        args = updater_arguments(
+            Path("updater.exe"), Path("C:/app/AndroidMirror.exe"), Path("C:/app/new.exe")
+        )
+        self.assertEqual(args[0], "updater.exe")
+        self.assertIn("--pid", args)
+        self.assertIn("--target", args)
+        self.assertTrue(any(str(Path("C:/app/AndroidMirror.exe")) == arg for arg in args))
+        self.assertIn("--restart", args)
+
+    def test_replace_executable_swaps_files(self) -> None:
+        from src.selfupdate import replace_executable
+
+        with TemporaryDirectory() as tmp:
+            target = Path(tmp) / "AndroidMirror.exe"
+            incoming = Path(tmp) / "AndroidMirror-1.5.0.exe"
+            target.write_bytes(b"old")
+            incoming.write_bytes(b"new-content")
+            replace_executable(target, incoming)
+            self.assertEqual(target.read_bytes(), b"new-content")
+            self.assertFalse(target.with_suffix(".old").exists())
 
 
 class UpdateTests(unittest.TestCase):

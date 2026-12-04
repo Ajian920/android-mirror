@@ -13,7 +13,7 @@ from pathlib import Path
 
 APP_NAME = "AndroidMirror"
 APP_DISPLAY_NAME = "安卓投屏 Free"
-APP_VERSION = "1.4.5"
+APP_VERSION = "1.5.0"
 APP_BUILD = "2026.12"
 APP_ID = "AndroidMirror.Free.Desktop.1"
 
@@ -57,6 +57,15 @@ def app_root() -> Path:
     return Path(__file__).resolve().parents[1]
 
 
+def bundle_root() -> Path:
+    """Root that contains extracted resources (``_MEIPASS`` in one-file builds)."""
+    frozen = getattr(sys, "frozen", False)
+    bundle = getattr(sys, "_MEIPASS", None)
+    if frozen and bundle:
+        return Path(bundle)
+    return app_root()
+
+
 def data_root() -> Path:
     """Writable per-user data directory.
 
@@ -84,9 +93,10 @@ def logs_dir() -> Path:
 
 
 def assets_dir() -> Path:
-    """Assets are shipped next to the executable, or in the source tree."""
+    """Assets are shipped next to the executable, inside the bundle, or in the source tree."""
     candidates = [
         app_root() / "assets",
+        bundle_root() / "assets",
         Path(getattr(sys, "_MEIPASS", app_root())) / "assets",
     ]
     for candidate in candidates:
@@ -96,7 +106,15 @@ def assets_dir() -> Path:
 
 
 def vendor_dir() -> Path:
-    return app_root() / "vendor" / "scrcpy"
+    """scrcpy/adb directory: next to the exe, else the one-file bundle."""
+    candidates = [
+        app_root() / "vendor" / "scrcpy",
+        bundle_root() / "vendor" / "scrcpy",
+    ]
+    for candidate in candidates:
+        if (candidate / "scrcpy.exe").is_file():
+            return candidate
+    return candidates[0]
 
 
 def default_record_dir() -> Path:

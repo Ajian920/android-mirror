@@ -278,8 +278,7 @@ class ScrcpyRunner:
             try:
                 process = subprocess.Popen(
                     command,
-                    cwd=str(self.scrcpy_path.parent),
-                    stdout=subprocess.PIPE,
+                    cwd=str(self.scrcpy_path.parent),                    stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
                     stdin=subprocess.DEVNULL,
                     text=True,

@@ -2,127 +2,132 @@ param(
     [string]$Owner = "Ajian920",
     [string]$Repo = "android-mirror",
     [Parameter(Mandatory = $true)][string]$Version,
-    [Parameter(Mandatory = $true)][string[]]$Assets
+    [Parameter(Mandatory = $true)][string]$InfoFile,
+    [string[]]$Assets = @()
 )
 
 $ErrorActionPreference = "Stop"
 if (-not $env:GH_TOKEN) { throw "GH_TOKEN is not set" }
 
 $api = "https://api.github.com"
+$repoApi = "$api/repos/$Owner/$Repo"
 $headers = @{
     Authorization          = "Bearer $env:GH_TOKEN"
     Accept                 = "application/vnd.github+json"
     "User-Agent"           = "AndroidMirrorSetup"
     "X-GitHub-Api-Version" = "2022-11-28"
 }
-$repoApi = "$api/repos/$Owner/$Repo"
-$branch = "main"
+
+function Invoke-Api {
+    param([string]$Uri, [string]$Method = "Get", $Body = $null, [string]$ContentType = "application/json")
+    $call = @{ Uri = $Uri; Headers = $headers; Method = $Method }
+    if ($null -ne $Body) { $call.Body = $Body; $call.ContentType = $ContentType }
+    return Invoke-RestMethod @call
+}
 
 Write-Host "== target =="
-$target = Invoke-RestMethod -Uri $repoApi -Headers $headers -Method Get
-if ($target.private) { throw "repository must be public" }
-$branch = $target.default_branch
-Write-Host "repo: $($target.full_name) branch=$branch"
+$repoInfo = Invoke-Api -Uri $repoApi
+if ($repoInfo.private) { throw "repository must be public" }
+$branch = $repoInfo.default_branch
+Write-Host "repo: $($repoInfo.full_name) branch=$branch"
 
-Write-Host "== build tree =="
-$root = (Get-Location).Path
-$skipTop = @(".git", "dist", "build", "source-check")
-$files = Get-ChildItem -Recurse -File | Where-Object {
-    $rel = $_.FullName.Substring($root.Length + 1).Replace("\", "/")
-    $top = $rel.Split("/")[0]
-    if ($skipTop -contains $top) { return $false }
-    if ($top -like ".runtime*") { return $false }
-    if ($rel -like "*__pycache__*") { return $false }
-    if ($rel -like "*.pyc") { return $false }
-    if ($rel -like "*.spec") { return $false }
-    return $true
-}
-Write-Host "files: $($files.Count)"
-
-$treeItems = @()
-$i = 0
-foreach ($file in $files) {
-    $i++
-    $rel = $file.FullName.Substring($root.Length + 1).Replace("\", "/")
-    if ($i % 20 -eq 0) { Write-Host "  $i / $($files.Count)" }
-    $body = @{
-        content  = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($file.FullName))
-        encoding = "base64"
+Write-Host "== push source =="
+if ($env:SKIP_SOURCE_PUSH -ne "1") {
+    $root = (Get-Location).Path
+    $skipTop = @(".git", "dist", "build", "source-check")
+    $files = Get-ChildItem -Recurse -File | Where-Object {
+        $rel = $_.FullName.Substring($root.Length + 1).Replace("\", "/")
+        $top = $rel.Split("/")[0]
+        if ($skipTop -contains $top) { return $false }
+        if ($top -like ".runtime*") { return $false }
+        if ($rel -like "*__pycache__*") { return $false }
+        if ($rel -like "*.pyc" -or $rel -like "*.spec") { return $false }
+        return $true
     }
-    $blob = Invoke-RestMethod -Uri "$repoApi/git/blobs" -Headers $headers -Method Post `
-        -Body ($body | ConvertTo-Json -Compress) -ContentType "application/json"
-    $treeItems += @{ path = $rel; mode = "100644"; type = "blob"; sha = $blob.sha }
-}
+    Write-Host "files: $($files.Count)"
 
-$tree = Invoke-RestMethod -Uri "$repoApi/git/trees" -Headers $headers -Method Post `
-    -Body (@{ tree = $treeItems } | ConvertTo-Json -Depth 6 -Compress) -ContentType "application/json"
-Write-Host "tree: $($tree.sha)"
+    $items = @()
+    $i = 0
+    foreach ($file in $files) {
+        $i++
+        $rel = $file.FullName.Substring($root.Length + 1).Replace("\", "/")
+        if ($i % 25 -eq 0) { Write-Host "  $i / $($files.Count)" }
+        $blob = Invoke-Api -Uri "$repoApi/git/blobs" -Method Post -Body (@{
+                content  = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($file.FullName))
+                encoding = "base64"
+            } | ConvertTo-Json -Compress)
+        $items += @{ path = $rel; mode = "100644"; type = "blob"; sha = $blob.sha }
+    }
 
-$parentSha = $null
-try {
-    $ref = Invoke-RestMethod -Uri "$repoApi/git/ref/heads/$branch" -Headers $headers -Method Get
-    $parentSha = $ref.object.sha
-}
-catch {
-    $parentSha = $null
-}
-
-if ($parentSha) {
-    $commitBody = @{ message = "release: v$Version"; tree = $tree.sha; parents = @($parentSha) }
+    $tree = Invoke-Api -Uri "$repoApi/git/trees" -Method Post -Body (@{ tree = $items } | ConvertTo-Json -Depth 6 -Compress)
+    $parent = $null
+    try { $parent = (Invoke-Api -Uri "$repoApi/git/ref/heads/$branch").object.sha } catch { $parent = $null }
+    if ($parent) {
+        $commitBody = @{ message = "release: v$Version (single exe + auto update)"; tree = $tree.sha; parents = @($parent) }
+    }
+    else {
+        $commitBody = @{ message = "release: v$Version (single exe + auto update)"; tree = $tree.sha }
+    }
+    $commit = Invoke-Api -Uri "$repoApi/git/commits" -Method Post -Body ($commitBody | ConvertTo-Json -Depth 4 -Compress)
+    if ($parent) {
+        Invoke-Api -Uri "$repoApi/git/refs/heads/$branch" -Method Patch -Body (@{ sha = $commit.sha } | ConvertTo-Json -Compress) | Out-Null
+    }
+    else {
+        Invoke-Api -Uri "$repoApi/git/refs" -Method Post -Body (@{ ref = "refs/heads/$branch"; sha = $commit.sha } | ConvertTo-Json -Compress) | Out-Null
+    }
+    Write-Host "commit: $($commit.sha)"
+    $targetSha = $commit.sha
 }
 else {
-    $commitBody = @{ message = "release: v$Version"; tree = $tree.sha }
+    $targetSha = (Invoke-Api -Uri "$repoApi/git/ref/heads/$branch").object.sha
+    Write-Host "source push skipped, commit: $targetSha"
 }
-$commit = Invoke-RestMethod -Uri "$repoApi/git/commits" -Headers $headers -Method Post `
-    -Body ($commitBody | ConvertTo-Json -Depth 4 -Compress) -ContentType "application/json"
-Write-Host "commit: $($commit.sha)"
-
-if ($parentSha) {
-    $update = @{ sha = $commit.sha; force = $false } | ConvertTo-Json -Compress
-    Invoke-RestMethod -Uri "$repoApi/git/refs/heads/$branch" -Headers $headers -Method Patch `
-        -Body $update -ContentType "application/json" | Out-Null
-}
-else {
-    $create = @{ ref = "refs/heads/$branch"; sha = $commit.sha } | ConvertTo-Json -Compress
-    Invoke-RestMethod -Uri "$repoApi/git/refs" -Headers $headers -Method Post `
-        -Body $create -ContentType "application/json" | Out-Null
-}
-Write-Host "branch updated"
 
 Write-Host "== release v$Version =="
-$release = $null
-try {
-    $release = Invoke-RestMethod -Uri "$repoApi/releases/tags/v$Version" -Headers $headers -Method Get
-}
-catch {
-    $release = $null
-}
-if (-not $release) {
-    $notes = "## Download`n`n- Windows: AndroidMirror-Free-v$Version-win64.zip`n- Source: AndroidMirror-OpenSource-v$Version.zip`n`nUnzip and run AndroidMirror.exe."
-    $releaseBody = @{
-        tag_name         = "v$Version"
-        target_commitish = $commit.sha
-        name             = "Android Mirror Free v$Version"
-        body             = $notes
-        draft            = $false
-        prerelease       = $false
-    } | ConvertTo-Json -Compress -Depth 4
-    $release = Invoke-RestMethod -Uri "$repoApi/releases" -Headers $headers -Method Post `
-        -Body $releaseBody -ContentType "application/json"
-}
+$info = Get-Content -LiteralPath $InfoFile -Raw | ConvertFrom-Json
+$notes = @(
+    "## Download",
+    "",
+    "- Recommended: download AndroidMirror.exe and updater.exe into the same folder, then run AndroidMirror.exe.",
+    "- Full package: AndroidMirror-Free-v$Version-win64.zip",
+    "- Source code: AndroidMirror-OpenSource-v$Version.zip",
+    "",
+    "## Auto update",
+    "",
+    "Click the update button in the startup dialog: the app downloads the new exe, replaces itself and restarts (uses the bundled updater.exe).",
+    "",
+    "## Checksum",
+    "",
+    "AndroidMirror.exe",
+    "size   : $($info.exe_size)",
+    "sha256 : $($info.exe_sha256)"
+) -join "`n"
+
+$existing = $null
+try { $existing = Invoke-Api -Uri "$repoApi/releases/tags/v$Version" } catch { $existing = $null }
+if ($existing) { Invoke-Api -Uri "$repoApi/releases/$($existing.id)" -Method Delete | Out-Null; Write-Host "removed old release" }
+try { Invoke-Api -Uri "$repoApi/git/refs/tags/v$Version" -Method Delete | Out-Null } catch { }
+
+$release = Invoke-Api -Uri "$repoApi/releases" -Method Post -Body (@{
+    tag_name         = "v$Version"
+    target_commitish = $targetSha
+    name             = "Android Mirror Free v$Version"
+    body             = $notes
+    draft            = $false
+    prerelease       = $false
+} | ConvertTo-Json -Depth 4 -Compress)
 Write-Host "release: $($release.html_url)"
 
+$release = Invoke-Api -Uri "$repoApi/releases/tags/v$Version"
 foreach ($asset in $Assets) {
-    $name = Split-Path -Leaf $asset
-    $existing = @($release.assets) | Where-Object { $_.name -eq $name }
-    if ($existing) {
-        Invoke-RestMethod -Uri "$repoApi/releases/assets/$($existing.id)" -Headers $headers -Method Delete | Out-Null
-    }
+    $path = (Resolve-Path $asset).Path
+    $name = Split-Path -Leaf $path
     $uploadUrl = $release.upload_url.Replace("{?name,label}", "?name=$([uri]::EscapeDataString($name))")
-    $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $asset).Path)
-    $response = Invoke-RestMethod -Uri $uploadUrl -Headers $headers -Method Post `
-        -ContentType "application/zip" -Body $bytes -TimeoutSec 900
-    Write-Host "asset: $name ($([math]::Round($response.size / 1MB, 2)) MB)"
+    $bytes = [System.IO.File]::ReadAllBytes($path)
+    $resp = Invoke-RestMethod -Uri $uploadUrl -Headers $headers -Method Post -ContentType "application/octet-stream" -Body $bytes -TimeoutSec 900
+    Write-Host "asset: $name ($([math]::Round($resp.size / 1MB, 2)) MB)"
 }
 
+$final = Invoke-Api -Uri "$repoApi/releases/latest"
+Write-Host "latest: $($final.tag_name) assets=$(@($final.assets).Count)"
 Write-Host "OK $($release.html_url)"
