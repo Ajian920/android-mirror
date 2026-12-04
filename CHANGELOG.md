@@ -3,6 +3,18 @@
 All notable changes to Android Mirror Free are recorded here.
 The format is inspired by Keep a Changelog; versions use `MAJOR.MINOR.PATCH`.
 
+## [1.5.5] - 2026-12-04
+
+### Changed
+
+- 更新方式回归“打开网页手动下载”：启动弹窗主按钮直接打开 GitHub 发布页，
+  移除程序内下载、校验、替换与重启逻辑，不再依赖 `updater.exe`。
+- 打包产物简化为 `AndroidMirror.exe` + 运行包 zip + 源码包 zip。
+
+### Added
+
+- `AGENTS.md`：给接手开发的 AI 助手的约束与交接说明。
+
 ## [1.5.2] - 2026-12-04
 
 ### Fixed

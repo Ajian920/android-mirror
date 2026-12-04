@@ -1,4 +1,4 @@
-# 安卓投屏 Free v1.5.2
+# 安卓投屏 Free v1.5.5
 
 一个面向 Windows 的 Android 多设备投屏工具：5 套可实时切换皮肤 + scrcpy 内核，支持无线配对、IP 记忆编辑、自定义端口、设备分组与专属参数、断线看门狗、全局热键、多设备并发投屏、截图/媒体中心和实用工具箱。
 
@@ -229,6 +229,7 @@ python -m unittest discover -s tests -v
 
 | 文档 | 内容 |
 | --- | --- |
+| [AGENTS.md](AGENTS.md) | **给 AI 助手的项目约束与交接说明（换 AI 继续开发先读这个）** |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 环境、测试、提交规范、PR 清单 |
 | [docs/README.md](docs/README.md) | 文档索引 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 进程/线程模型、模块职责、数据流、主题重建 |
