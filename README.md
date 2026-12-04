@@ -1,4 +1,4 @@
-# 安卓投屏 Free v1.4.4
+# 安卓投屏 Free v1.4.5
 
 一个面向 Windows 的 Android 多设备投屏工具：5 套可实时切换皮肤 + scrcpy 内核，支持无线配对、IP 记忆编辑、自定义端口、设备分组与专属参数、断线看门狗、全局热键、多设备并发投屏、截图/媒体中心和实用工具箱。
 
@@ -245,7 +245,7 @@ cd android-mirror
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-脚本会调用 PyInstaller 生成 `dist\AndroidMirror\AndroidMirror.exe`，并复制 `assets`、`vendor`、说明与许可证，最后生成 `dist\AndroidMirror-Free-v1.4.4-win64.zip`。
+脚本会调用 PyInstaller 生成 `dist\AndroidMirror\AndroidMirror.exe`，并复制 `assets`、`vendor`、说明与许可证，最后生成 `dist\AndroidMirror-Free-v1.4.5-win64.zip`。
 
 发布包必须包含整个目录（`AndroidMirror.exe`、`_internal`、`vendor`、`assets`），不能只复制 exe。
 
@@ -255,7 +255,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 python tools/package_source.py
 ```
 
-输出 `dist\AndroidMirror-OpenSource-v1.4.4.zip`，包含源码、vendor、测试、文档、CI、截图，并自动排除构建产物和运行数据。源码包解压后可直接运行、测试和重新打包。
+输出 `dist\AndroidMirror-OpenSource-v1.4.5.zip`，包含源码、vendor、测试、文档、CI、截图，并自动排除构建产物和运行数据。源码包解压后可直接运行、测试和重新打包。
 
 ## 常见问题
 

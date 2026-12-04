@@ -24,7 +24,7 @@ Get-ChildItem -LiteralPath $PSScriptRoot -File -Filter "*.txt" | ForEach-Object 
     Copy-Item -LiteralPath $_.FullName -Destination $dist -Force
 }
 
-$zip = Join-Path $PSScriptRoot "dist\AndroidMirror-Free-v1.4.4-win64.zip"
+$zip = Join-Path $PSScriptRoot "dist\AndroidMirror-Free-v1.4.5-win64.zip"
 if (Test-Path -LiteralPath $zip) {
     Remove-Item -LiteralPath $zip -Force
 }

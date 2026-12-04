@@ -3,6 +3,14 @@
 All notable changes to Android Mirror Free are recorded here.
 The format is inspired by Keep a Changelog; versions use `MAJOR.MINOR.PATCH`.
 
+## [1.4.5] - 2026-12-04
+
+### Changed
+
+- 下载入口的 GitHub 地址已指向正式仓库
+  `https://github.com/Ajian920/android-mirror/releases/latest`。
+- 项目已开源至 <https://github.com/Ajian920/android-mirror>，Release 提供运行包与源码包。
+
 ## [1.4.4] - 2026-12-04
 
 ### Added

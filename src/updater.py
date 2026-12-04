@@ -32,7 +32,7 @@ logger = logging.getLogger("android_mirror")
 # Main switch. Points at the copy published with the latest GitHub Release.
 # A fork only has to edit this one line, or set ``ANDROID_MIRROR_UPDATE_URL``.
 UPDATE_MANIFEST_URL = (
-    "https://github.com/<your-user>/<your-repo>/releases/latest/download/update.json"
+    "https://github.com/Ajian920/android-mirror/releases/latest/download/update.json"
 )
 UPDATE_URL_ENV = "ANDROID_MIRROR_UPDATE_URL"
 UPDATE_OFFLINE_ENV = "ANDROID_MIRROR_UPDATE_OFFLINE"

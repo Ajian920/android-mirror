@@ -13,7 +13,7 @@ from pathlib import Path
 
 APP_NAME = "AndroidMirror"
 APP_DISPLAY_NAME = "安卓投屏 Free"
-APP_VERSION = "1.4.4"
+APP_VERSION = "1.4.5"
 APP_BUILD = "2026.12"
 APP_ID = "AndroidMirror.Free.Desktop.1"
 
@@ -25,7 +25,7 @@ DOWNLOAD_LINKS = (
         "direct",
         "直接更新",
         "GitHub 最新版本",
-        "https://github.com/AndroidMirrorFree/android-mirror/releases/latest",
+        "https://github.com/Ajian920/android-mirror/releases/latest",
     ),
     (
         "pan",
