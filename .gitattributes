@@ -1,0 +1,24 @@
+* text=auto
+
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.txt text eol=crlf
+
+*.png binary
+*.ico binary
+*.jpg binary
+*.zip binary
+*.exe binary
+*.dll binary
+*.pdb binary
+vendor/scrcpy/scrcpy-server binary
+
+# Keep vendor binaries out of GitHub's language statistics.
+vendor/** linguist-vendored
+screenshots/** linguist-documentation

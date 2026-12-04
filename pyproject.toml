@@ -1,0 +1,32 @@
+# Tooling configuration only. The app is not installed as a Python package;
+# run it from the repository root with `python app.py`.
+#
+# Optional linting:
+#   pip install ruff
+#   ruff check .
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+extend-exclude = [
+    "vendor",
+    "dist",
+    "build",
+    "__pycache__",
+    ".runtime*",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.black]
+line-length = 100
+target-version = ["py310"]
+extend-exclude = '''
+/(vendor|dist|build|\.runtime.*)/
+'''
