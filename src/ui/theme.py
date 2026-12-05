@@ -257,7 +257,11 @@ def font_scale_label(value: str) -> str:
 
 
 def apply_font_scale(value: str) -> str:
-    """Resize every module-level font tuple in place and return the scale key."""
+    """Resize every module-level font tuple and return the scale key.
+
+    Other UI modules use ``from .theme import FONT_BODY`` which binds the old
+    tuple at import time, so we must patch every loaded ``src.ui.*`` module too.
+    """
     global FONT_SCALE
     global FONT_BODY, FONT_SMALL, FONT_TINY, FONT_MEDIUM, FONT_BOLD
     global FONT_BOLD_SMALL, FONT_TITLE, FONT_H2, FONT_H3, FONT_MONO_SMALL
@@ -274,6 +278,18 @@ def apply_font_scale(value: str) -> str:
     FONT_H2 = fonts["FONT_H2"]
     FONT_H3 = fonts["FONT_H3"]
     FONT_MONO_SMALL = fonts["FONT_MONO_SMALL"]
+    # Patch every loaded UI module that captured the old font references.
+    import sys
+
+    this_mod = sys.modules[__name__]
+    for mod_name, mod in list(sys.modules.items()):
+        if mod is None or mod is this_mod:
+            continue
+        if not mod_name.startswith("src."):
+            continue
+        for name, font in fonts.items():
+            if name in vars(mod):
+                setattr(mod, name, font)
     return key
 
 

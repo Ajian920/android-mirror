@@ -3,6 +3,15 @@
 All notable changes to Android Mirror Free are recorded here.
 The format is inspired by Keep a Changelog; versions use `MAJOR.MINOR.PATCH`.
 
+## [1.5.6] - 2026-12-05
+
+### Fixed
+
+- 皮肤设置中字体大小修改后不生效的问题：`from .theme import FONT_BODY` 在导入时
+  拷贝了旧的元组引用，`apply_font_scale` 只更新了 `theme.py` 自己的变量，其他 UI
+  模块（widgets、dialogs、docs 等）仍持有旧值。现在会同步 patch 所有已加载的
+  `src.*` 模块的字体变量，重建 UI 后字号立即可见。
+
 ## [1.5.5] - 2026-12-04
 
 ### Changed

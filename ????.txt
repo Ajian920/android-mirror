@@ -1,4 +1,4 @@
-安卓投屏 Free v1.5.2
+安卓投屏 Free v1.5.6
 ====================
 
 1. 保持 AndroidMirror.exe 和 updater.exe 两个文件在同一文件夹。
